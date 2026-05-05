@@ -1,0 +1,2 @@
+[console_scripts]
+run-forecast-pipeline = src.forecast_platform.runner:main

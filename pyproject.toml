@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "energy-forecast"
+version = "0.1.0"
+description = "Config-driven MLOps platform for energy price forecasting"
+readme = "README.md"
+requires-python = ">=3.10"
+
+# IMPORTANT: reflect requirements.txt instead of duplicating
+dynamic = ["dependencies"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
+
+# Optional but recommended CLI entrypoint
+[project.scripts]
+run-forecast-pipeline = "src.forecast_platform.runner:main"

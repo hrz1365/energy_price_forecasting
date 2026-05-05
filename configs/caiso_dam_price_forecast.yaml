@@ -1,0 +1,142 @@
+mode: "train" # "train" or "inference"
+
+experiment_name: "CAISO_DAM_With_Exogenous"
+model_registry_name: "CAISO_DAM_With_Exogenous_Forecaster"
+
+data_sources:
+  target:
+    type: "local_csv"
+    path: "data/raw/DAM_LMP.csv"
+    timestamp_column: "timestamp"
+    target_column: "Price"
+
+  demand:
+    enabled: true # Set to false to disable demand features
+    type: "local_csv"
+    path: "data/raw/Demand_Forecasts.csv"
+
+  renewables:
+    enabled: true # Set to false to disable renewables features
+    type: "local_csv"
+    path: "data/raw/Renewables.csv"
+
+  fuel:
+    enabled: true # Set to false to disable fuel price features
+    type: "local_csv"
+    path: "data/raw/Fuel_Prices.csv"
+
+forecasting_setup:
+  market: "DAM"
+  frequency: "H"
+  timezone: "America/Los_Angeles"
+  issue_hour_local: 9
+  target_definition: "next_operating_day"
+
+feature_toggles:
+  use_price_features: true # true = include price-derived features; false = exogenous-only model
+
+pipeline_steps:
+  preprocessing:
+    - step: "drop_duplicates"
+      subset: [ "forecast_time_utc", "target_time_utc", "horizon_hour" ]
+      keep: "first"
+
+    - step: "sort_by_time"
+      timestamp_column: "forecast_time_utc"
+      secondary_timestamp_column: "target_time_utc"
+
+    - step: "validate_time_columns"
+      required_columns:
+        - "forecast_time_utc"
+        - "forecast_time_local"
+        - "target_time_utc"
+        - "target_time_local"
+      check_issue_hour: true
+      expected_issue_hour_local: 9
+
+    - step: "filter_complete_targets"
+      required_columns:
+        - "forecast_time_utc"
+        - "target_time_utc"
+        - "horizon_hour"
+        - "target"
+
+  feature_engineering:
+    - step: "create_calendar_features"
+      timestamp_column: "target_time_local"
+      fields: [ "hour", "day_of_week", "month", "is_weekend" ]
+
+    - step: "create_cyclical_features"
+      columns: [ "hour", "day_of_week" ]
+
+    - step: "add_hourly_history_features"
+
+    - step: "add_issue_history_features"
+      source_column: "Price"
+      lags: [ 1, 2, 3, 7, 14, 21, 28 ]
+      rolling_windows: [ 24, 168 ]
+      rolling_stats: [ "mean", "std", "min", "max" ]
+
+    - step: "add_demand_features"
+      enabled: true
+      feature_names:
+        - "demand_ca_iso_tac"
+        - "demand_pge_tac"
+        - "demand_sce_tac"
+        - "demand_sdge_tac"
+        - "demand_azps"
+        - "demand_srp"
+        - "demand_nevp"
+        - "demand_pacw"
+      same_hour_days_back: [ 2, 7 ]
+      rolling_windows: [ 24, 168 ]
+      rolling_stats: [ "mean", "std" ]
+
+    - step: "add_renewables_features"
+      enabled: true
+      feature_names: []
+      same_hour_days_back: [ 2, 7 ]
+      rolling_windows: [ 24, 168 ]
+      rolling_stats: [ "mean", "std" ]
+
+    - step: "add_fuel_features"
+      enabled: true
+      feature_names:
+        - "fuel_price_frpge"
+        - "fuel_price_frsce"
+        - "fuel_price_frsdg"
+        - "fuel_price_frldwp"
+        - "fuel_price_frsrp"
+        - "fuel_price_frnevp"
+        - "fuel_price_frpacw"
+        - "fuel_price_frbpa"
+      same_hour_days_back: [ 2, 7 ]
+      rolling_windows: [ 24, 168 ]
+      rolling_stats: [ "mean", "std" ]
+
+    - step: "add_horizon_feature"
+
+training:
+  model_type: "lightgbm" # "lightgbm" or "xgboost"
+
+  data_split:
+    train_days: 365
+    val_days: 30
+    test_days: 30
+
+  feature_selection:
+    enabled: true
+    method: "tree_importance" # "tree_importance" or "shap"
+    top_n_features: 25
+
+  hyperparameter_tuning:
+    enabled: true
+    metric: "rmse"
+    max_evals: 27
+    param_grid:
+      n_estimators: [ 200, 300, 500 ]
+      learning_rate: [ 0.03, 0.05, 0.1 ]
+      max_depth: [ 4, 6, 8 ]
+
+inference:
+  model_stage: null

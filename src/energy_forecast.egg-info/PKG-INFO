@@ -1,0 +1,15 @@
+Metadata-Version: 2.4
+Name: energy-forecast
+Version: 0.1.0
+Summary: Config-driven MLOps platform for energy price forecasting
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Requires-Dist: pandas
+Requires-Dist: numpy
+Requires-Dist: pyyaml
+Requires-Dist: scikit-learn
+Requires-Dist: lightgbm
+Requires-Dist: xgboost
+Requires-Dist: mlflow
+Requires-Dist: matplotlib
+Requires-Dist: shap
